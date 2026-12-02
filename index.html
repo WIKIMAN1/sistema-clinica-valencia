@@ -85,6 +85,8 @@ th,td{border-bottom:1px solid #e2e8ea;padding:8px;text-align:left}
 .alert{background:#fff3cd;border:2px solid #d9a400;border-radius:12px;padding:12px;margin:10px 0}
 .danger-box{background:#fdecea;border:2px solid var(--red);border-radius:12px;padding:12px;margin:10px 0}
 .prelim-note{background:var(--gold-soft);border:1px solid #d9a400;border-left:5px solid #d9a400;border-radius:12px;padding:12px;margin:10px 0;font-weight:700;color:#5d4300}
+.sig-canvas{width:100%;max-width:560px;height:180px;border:2px solid var(--tq);border-radius:12px;background:#fff;touch-action:none;display:block;margin:6px 0 10px}
+.sig-box{background:var(--tq-soft);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
 .tabs{margin:12px 0}
 .tabs button{background:#fff;color:var(--navy);border:1.5px solid var(--line);margin:0 6px 6px 0}
 .tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
@@ -184,11 +186,12 @@ footer a{color:#7fe3dc}
 <section id="view-patient" class="hidden">
   <div class="card"><h2>Mi panel — Paciente <span class="badge b-info" id="patName"></span></h2>
   <p>WhatsApp de la clínica: <a href="https://wa.me/593999897742" target="_blank" rel="noopener">0999897742</a> · <a href="https://wa.me/593980795876" target="_blank" rel="noopener">0980795876</a></p>
-  <div class="tabs"><button class="on" onclick="patTab('citas',this)">Mis citas</button><button onclick="patTab('agendar',this)">Agendar cita</button><button onclick="patTab('examenes',this)">Mis exámenes</button><button onclick="patTab('historia',this)">Mi historia</button><button onclick="patTab('clave',this)">Cambiar contraseña</button></div>
+  <div class="tabs"><button class="on" onclick="patTab('citas',this)">Mis citas</button><button onclick="patTab('agendar',this)">Agendar cita</button><button onclick="patTab('examenes',this)">Mis exámenes</button><button onclick="patTab('historia',this)">Mi historia</button><button onclick="patTab('ficha',this)">Mi ficha médica</button><button onclick="patTab('clave',this)">Cambiar contraseña</button></div>
   <div id="pat-citas"></div>
   <div id="pat-agendar" class="hidden"></div>
   <div id="pat-examenes" class="hidden"></div>
   <div id="pat-historia" class="hidden"></div>
+  <div id="pat-ficha" class="hidden"></div>
   <div id="pat-clave" class="hidden">
     <label>Nueva contraseña</label><input id="newPass" type="password"><button class="btn" onclick="changePass()">Cambiar contraseña</button><p id="passMsg"></p>
   </div></div>
@@ -264,7 +267,7 @@ async function changePass(){const p=$("newPass").value;if(p.length<6){$("passMsg
 
 /* ================= PATIENT ================= */
 function renderPatient(){showView("patient");$("patName").textContent=currentProfile.full_name||"";renderJourney(0);patTab("citas")}
-function patTab(tab,btn){if(btn){document.querySelectorAll("#view-patient .tabs button").forEach(b=>b.classList.remove("on"));btn.classList.add("on")}["citas","agendar","examenes","historia","clave"].forEach(t=>$("pat-"+t).classList.toggle("hidden",t!==tab));if(tab==="citas")loadMyAppointments();if(tab==="agendar")renderBookStep();if(tab==="examenes")loadMyExams();if(tab==="historia")loadMyHistory()}
+function patTab(tab,btn){if(btn){document.querySelectorAll("#view-patient .tabs button").forEach(b=>b.classList.remove("on"));btn.classList.add("on")}["citas","agendar","examenes","historia","ficha","clave"].forEach(t=>$("pat-"+t).classList.toggle("hidden",t!==tab));if(tab==="citas")loadMyAppointments();if(tab==="agendar")renderBookStep();if(tab==="examenes")loadMyExams();if(tab==="historia")loadMyHistory();if(tab==="ficha")loadMyFicha()}
 function recTab(tab,btn){if(btn){document.querySelectorAll("#view-doctor .tabs button, #view-nurse .tabs button").forEach(b=>b.classList.remove("on"));btn.classList.add("on")}["resumen","antecedentes","consultas","estudios","archivos"].forEach(t=>{const el=$("rec-"+t);if(el)el.classList.toggle("hidden",t!==tab)})}
 async function loadMyAppointments(){const {data,error}=await sb.from("appointments").select("*").eq("patient_id",currentUser.id).order("date");$("pat-citas").innerHTML=error?"<p>No se pudieron cargar las citas: "+esc(error.message)+"</p>":(!data||!data.length?"<p>Aún no tienes citas. Agenda tu primera cita arriba.</p>":data.map(a=>`<div class="card"><b>${esc(a.specialty)}</b> · ${esc(a.date)} ${esc(a.time||"")} · ${esc(a.motivo||"")}<br>Estado: <span class="badge b-info">${esc(a.status||"programada")}</span> <a class="btn btn-ghost" style="padding:6px 10px" target="_blank" rel="noopener" href="https://wa.me/593999897742?text=${encodeURIComponent("Hola Clínica Valencia, soy "+(currentProfile.full_name||"")+" y quiero confirmar mi cita de "+a.specialty+" el "+a.date+" a las "+(a.time||""))}">WhatsApp</a></div>`).join(""))}
 let book={step:1,spec:"",motivo:"",motivoTxt:"",date:"",time:""};
@@ -285,15 +288,68 @@ const {error}=await sb.from("exams").insert({patient_id:currentUser.id,type:t,fi
 async function loadMyHistory(){const {data:c}=await sb.from("consultations").select("*").eq("patient_id",currentUser.id).order("created_at",{ascending:false});const {data:d}=await sb.from("discharge_summaries").select("*").eq("patient_id",currentUser.id).order("created_at",{ascending:false});
 $("pat-historia").innerHTML=`<h3>Mi historia</h3>${(c||[]).map(x=>`<p>• ${esc(x.created_at||"")} — ${esc(x.summary||x.reason||"Consulta")}</p>`).join("")||"<p>Sin consultas registradas aún.</p>"}<h3>Alta / resumen</h3>${(d||[]).map(x=>`<p>• ${esc(x.created_at||"")} — ${esc(x.summary||"")}</p><button class="btn" onclick="printDischarge(${JSON.stringify(esc(x.summary||"")).replace(/"/g,"&quot;")})">Descargar resumen de alta (PDF)</button>`).join("")||"<p>Sin resumen de alta aún.</p>"}`}
 function printDischarge(summary){printDoc(`<div style="text-align:center"><img src="assets/logo-oficial.jpg" style="height:70px"><h2>Hospital Clínica Valencia</h2><p>Resumen de alta — Ciudad: Guayaquil, Ecuador — ${fechaEnLetras(todayStr())}</p></div><p><b>Paciente:</b> ${esc(currentProfile.full_name||"")}</p><p>${esc(summary||"")}</p>${printFooter()}`)}
+
+/* ================= FICHA MÉDICA DEL PACIENTE (la llena y la firma) ================= */
+function calcBmi(w,h){return (w&&h)?(w/(h*h)).toFixed(1):null}
+let sigDrawn=false;
+async function loadMyFicha(){const {data:r}=await sb.from("medical_records").select("*").eq("patient_id",currentUser.id).single();const rec=r||{};
+$("pat-ficha").innerHTML=`<h3>Mi ficha médica</h3>
+<p>Llene su ficha con sus datos de salud. El personal de la clínica la verá en su historia. Al final, firme con el dedo o el mouse y guarde.</p>
+<label>Tipo de sangre</label><input id="pfBlood" value="${esc(rec.blood_type||"")}" placeholder="Ej.: O+">
+<label>Alergias</label><textarea id="pfAlg" placeholder="Ej.: Ninguna conocida">${esc(rec.allergies||"")}</textarea>
+<label>Enfermedades de base</label><textarea id="pfDis">${esc(rec.base_diseases||"")}</textarea>
+<label>Medicamentos que toma</label><textarea id="pfMed">${esc(rec.medications||"")}</textarea>
+<label>Cirugías previas</label><textarea id="pfSurg">${esc(rec.surgeries||"")}</textarea>
+<label>Antecedentes familiares</label><textarea id="pfFam">${esc(rec.family_history||"")}</textarea>
+<label>Hábitos</label><textarea id="pfHab">${esc(rec.habits||"")}</textarea>
+<label>Vacunas</label><textarea id="pfVac">${esc(rec.vaccines||"")}</textarea>
+<label>Signos vitales</label><input id="pfVit" value="${esc(rec.vitals||"")}" placeholder="PA, FC, FR, Temp, SpO2">
+<label>Peso (kg)</label><input id="pfW" type="number" step="0.1" value="${rec.weight||""}"><label>Talla (m)</label><input id="pfH" type="number" step="0.01" value="${rec.height||""}">
+<label>Embarazos / partos</label><input id="pfPreg" value="${esc(rec.pregnancy||"")}">
+<p style="font-size:13px;color:#5b7a8a">El IMC se calcula automáticamente al guardar.</p>
+<div class="sig-box"><h4 style="margin-top:0">Mi firma</h4>
+<p style="font-size:13px">Dibuje su firma en el recuadro con el dedo o el mouse. Su firma queda guardada junto con su ficha.</p>
+<canvas id="sigCanvas" class="sig-canvas" width="560" height="180"></canvas>
+<button class="btn-ghost" onclick="clearSig()">Limpiar firma</button>
+<p id="sigInfo" style="font-size:13px">${rec.signed_at?("Firma guardada el "+new Date(rec.signed_at).toLocaleString("es-EC")+"."):"Aún no ha firmado su ficha."}</p></div>
+<button class="btn" onclick="saveMyFicha()">Guardar mi ficha firmada</button> <button class="btn-gold" onclick="printMyFicha()">Descargar mi ficha firmada (PDF)</button><p id="pfMsg"></p>`;
+initSigPad();
+if(rec.signature_data){const img=new Image();img.onload=function(){const c=$("sigCanvas");if(!c)return;const ctx=c.getContext("2d");ctx.drawImage(img,0,0,c.width,c.height);sigDrawn=true};img.src=rec.signature_data}}
+function initSigPad(){const c=$("sigCanvas");if(!c)return;const ctx=c.getContext("2d");ctx.strokeStyle="#0b2a4a";ctx.lineWidth=2.5;ctx.lineCap="round";ctx.lineJoin="round";let drawing=false;sigDrawn=false;
+function pos(e){const r=c.getBoundingClientRect();const t=(e.touches&&e.touches[0])?e.touches[0]:e;return{x:(t.clientX-r.left)*(c.width/r.width),y:(t.clientY-r.top)*(c.height/r.height)}}
+function start(e){e.preventDefault();drawing=true;const p=pos(e);ctx.beginPath();ctx.moveTo(p.x,p.y)}
+function move(e){if(!drawing)return;e.preventDefault();const p=pos(e);ctx.lineTo(p.x,p.y);ctx.stroke();sigDrawn=true}
+function end(e){if(e)e.preventDefault();drawing=false}
+c.addEventListener("mousedown",start);c.addEventListener("mousemove",move);c.addEventListener("mouseup",end);c.addEventListener("mouseleave",end);
+c.addEventListener("touchstart",start,{passive:false});c.addEventListener("touchmove",move,{passive:false});c.addEventListener("touchend",end);c.addEventListener("touchcancel",end)}
+function clearSig(){const c=$("sigCanvas");if(!c)return;c.getContext("2d").clearRect(0,0,c.width,c.height);sigDrawn=false;const i=$("sigInfo");if(i)i.textContent="Firma borrada. Dibuje su firma de nuevo antes de guardar."}
+async function saveMyFicha(){const w=+$("pfW").value,h=+$("pfH").value;const bmi=calcBmi(w,h);const c=$("sigCanvas");const hasSig=sigDrawn&&!!c;const sig=hasSig?c.toDataURL("image/png"):null;
+const row={patient_id:currentUser.id,blood_type:$("pfBlood").value,allergies:$("pfAlg").value,base_diseases:$("pfDis").value,medications:$("pfMed").value,surgeries:$("pfSurg").value,family_history:$("pfFam").value,habits:$("pfHab").value,vaccines:$("pfVac").value,vitals:$("pfVit").value,weight:w||null,height:h||null,bmi,pregnancy:$("pfPreg").value,signature_data:sig,signed_at:hasSig?new Date().toISOString():null,updated_by:currentUser.id,updated_at:new Date().toISOString()};
+const {error}=await sb.from("medical_records").upsert(row,{onConflict:"patient_id"});
+$("pfMsg").textContent=error?("No se pudo guardar: "+error.message):("✓ Ficha guardada. IMC: "+(bmi||"—")+(hasSig?" · Firmada el "+new Date().toLocaleString("es-EC"):" · Sin firma"));
+if(!error&&hasSig){const i=$("sigInfo");if(i)i.textContent="Firma guardada el "+new Date().toLocaleString("es-EC")+"."}else if(!error&&!hasSig){const i=$("sigInfo");if(i)i.textContent="Ficha guardada sin firma. Dibuje su firma y guarde de nuevo para firmarla."}}
+function printMyFicha(){const g=id=>{const el=$(id);return el?el.value:""};const c=$("sigCanvas");const sig=(sigDrawn&&c)?c.toDataURL("image/png"):null;const w=g("pfW"),h=g("pfH");
+const f=(l,v)=>`<p><b>${l}:</b> ${esc(v||"—")}</p>`;
+printDoc(`<div style="text-align:center"><img src="assets/logo-oficial.jpg" style="height:70px"><h2>Hospital Clínica Valencia</h2><p>Ficha médica — Ciudad: Guayaquil, Ecuador — ${fechaEnLetras(todayStr())}</p></div>
+<p><b>Paciente:</b> ${esc(currentProfile.full_name||"")}</p>
+${f("Tipo de sangre",g("pfBlood"))}${f("Alergias",g("pfAlg"))}${f("Enfermedades de base",g("pfDis"))}${f("Medicamentos",g("pfMed"))}${f("Cirugías previas",g("pfSurg"))}${f("Antecedentes familiares",g("pfFam"))}${f("Hábitos",g("pfHab"))}${f("Vacunas",g("pfVac"))}${f("Signos vitales",g("pfVit"))}${f("Peso (kg)",w)}${f("Talla (m)",h)}${f("IMC",calcBmi(+w,+h))}${f("Embarazos / partos",g("pfPreg"))}
+${sig?`<p><b>Firma del paciente</b> — ${new Date().toLocaleString("es-EC")}</p><img src="${sig}" style="max-width:320px;border:1px solid #ccc">`:"<p><b>Firma del paciente:</b> Sin firma registrada aún.</p>"}
+${printFooter()}`)}
 </script>
 <script>
 /* ================= DEMO (in-memory only, never saved) ================= */
 function loadDemo(){demoMode=true;showView("demo");$("demoBody").innerHTML=`
-<p><span class="badge b-demo">EJEMPLO / DEMO</span> Paciente ficticia: <b>María Ejemplo</b> · Cesárea programada · Este caso NO se guarda en Supabase.</p>
-<div class="card"><h3>Consulta</h3><p>Primera consulta de obstetricia, 38 semanas. Control normal, sin alergias conocidas.</p></div>
-<div class="card"><h3>Examen de laboratorio (análisis preliminar, revisado y aprobado por el médico)</h3><p>Hemoglobina 11,8 g/dL; glucosa 92 mg/dL; resto dentro de rango.</p><div class="prelim-note">${PRELIM_NOTE}</div><p><b>Estado:</b> aprobado por Dr. Jorge Valencia · Nota: valores dentro de rango, continuar control.</p></div>
-<div class="card"><h3>Cirugía: cesárea</h3><p>Plan perioperatorio: insumos por fase (pre / intra / post), checklist OMS en 3 fases, dieta por fases como propuesta PRELIMINAR pendiente de aprobación del médico, exámenes preoperatorios completos, medicamentos a suspender indicados por el médico, hitos de recuperación cumplidos.</p></div>
-<div class="card"><h3>Controles y alta</h3><p>Control 24 h y 7 días sin complicaciones. <b>Alta:</b> mamá y bebé estables. Resumen de alta disponible en el panel del paciente.</p></div>`}
+<p><span class="badge b-demo">EJEMPLO / DEMO</span> Paciente ficticia: <b>María Ejemplo</b> · 32 años · Cesárea programada · Tipo de sangre O+ · Sin alergias conocidas. Este caso NO se guarda en Supabase.</p>
+<div class="card"><h3>Consulta <span class="badge b-demo">EJEMPLO / DEMO</span></h3><p>Primera consulta de obstetricia, 38 semanas. Motivo: primera consulta. Control normal: tensión arterial 110/70, frecuencia cardiaca fetal 140 latidos por minuto. Plan: cesárea programada.</p></div>
+<div class="card"><h3>Exámenes <span class="badge b-demo">EJEMPLO / DEMO</span></h3><p>Hemoglobina 11,8 g/dL; glucosa 92 mg/dL; resto dentro de rango.</p><div class="prelim-note">${PRELIM_NOTE}</div><p><b>Estado:</b> aprobado por Dr. Jorge Valencia · Nota: valores dentro de rango, continuar control.</p></div>
+<div class="card"><h3>Cirugía y plan perioperatorio <span class="badge b-demo">EJEMPLO / DEMO</span></h3><p><b>Tipo:</b> cesárea programada.</p><p><b>Insumos:</b> Pre: bata, gorro, vía venosa, antibiótico profiláctico. Intra: campo estéril, sutura, gasas, instrumental de cesárea. Post: analgésicos, apósitos, control de sangrado.</p><p><b>Checklist OMS (3 fases):</b> Antes de la anestesia: identidad y alergias verificadas. Antes de la incisión: antibiótico administrado, equipo completo. Antes de salir del quirófano: conteo de gasas e instrumental completo.</p><p><b>Exámenes preoperatorios:</b> hemograma, glucosa y coagulación completos. <b>Medicamentos a suspender:</b> ninguno indicado por el médico.</p></div>
+<div class="card"><h3>Dieta postoperatoria <span class="badge b-demo">EJEMPLO / DEMO</span></h3><p>Propuesta PRELIMINAR, pendiente de aprobación del médico. Fase líquida las primeras 12 horas, luego dieta blanda con proteína para la cicatrización y, al tolerar, dieta normal. Hidratación continua.</p></div>
+<div class="card"><h3>Controles <span class="badge b-demo">EJEMPLO / DEMO</span></h3><p>Control 24 h: herida limpia, sin fiebre, dolor controlado. Control 7 días: herida en buen estado, lactancia establecida, sin complicaciones.</p></div>
+<div class="card"><h3>Receta <span class="badge b-demo">EJEMPLO / DEMO</span></h3><p>Paracetamol 500 mg cada 8 horas por 5 días; hierro oral 1 tableta diaria por 30 días; control en 7 días. Ejemplo ficticio: la receta nunca sustituye la valoración en consulta.</p></div>
+<div class="card"><h3>WhatsApp / seguimientos <span class="badge b-demo">EJEMPLO / DEMO</span></h3><p><b>Confirmación:</b> «Hola María, le confirmamos su cita en Clínica Valencia. Quedamos atentos, Dr. Jorge Valencia.»</p><p><b>Seguimiento 24 h:</b> «Hola María, ¿cómo se siente 24 horas después de su atención en Clínica Valencia? Cuéntenos cualquier novedad.»</p></div>
+<div class="card"><h3>Facturación <span class="badge b-demo">EJEMPLO / DEMO — cifras ficticias</span></h3><p>Consulta: $40,00 · Cesárea: $850,00 · Total de ejemplo: $890,00. Solo el doctor ve dinero; la enfermera nunca ve costos ni ingresos.</p></div>
+<div class="card"><h3>Entrega de turno <span class="badge b-demo">EJEMPLO / DEMO</span></h3><p><b>Enfermera saliente:</b> «María Ejemplo, cesárea realizada sin complicaciones. Herida limpia, signos estables.» <b>Pendiente para la entrante:</b> «Control de signos vitales a las 8:00 y acompañar la primera caminata.»</p></div>
+<div class="card"><h3>Alta y resumen <span class="badge b-demo">EJEMPLO / DEMO</span></h3><p><b>Alta:</b> mamá y bebé estables, sin complicaciones. Resumen de alta disponible en el panel del paciente. «Ya estoy bien.»</p></div>`}
 
 /* ================= DOCTOR ================= */
 const DOC_MODULES=[["panel","Panel"],["pacientes","Registro de pacientes"],["historia","Historia clínica y seguimiento"],["recetas","Recetas"],["certificado","Certificado médico"],["agenda","Agendamiento"],["perfil","Perfil paciente"],["facturacion","Facturación e ingresos"],["video","Videollamadas"],["guias","Ayuda y guías clínicas"],["hospital","Hospital y áreas"],["servicios","Servicios"],["admin","Control administrativo"],["reportes","Reportes"],["accesos","Accesos"]];
@@ -328,6 +384,8 @@ const w=$("recWrap")||$("searchRes");w.innerHTML=`<div class="card"><h3>Historia
 <label>Peso (kg)</label><input id="mrW" type="number" step="0.1" value="${rec.weight||""}"><label>Talla (m)</label><input id="mrH" type="number" step="0.01" value="${rec.height||""}">
 <label>Embarazos / partos</label><input id="mrPreg" value="${esc(rec.pregnancy||"")}">
 <p style="font-size:13px;color:#5b7a8a">El IMC se calcula automáticamente al guardar.</p>
+<h4>Firma del paciente</h4>
+${rec.signature_data?`<img src="${rec.signature_data}" alt="Firma del paciente" style="max-width:320px;border:1px solid #d9e8e6;border-radius:8px;background:#fff"><p style="font-size:13px">${rec.signed_at?("Firmada el "+new Date(rec.signed_at).toLocaleString("es-EC")):"Fecha de firma no registrada."}</p>`:"<p>Sin firma registrada aún.</p>"}
 </div>
 <div id="rec-antecedentes" class="hidden">
 <label>Alergias (alerta)</label><textarea id="mrAlg">${esc(rec.allergies||"")}</textarea>
@@ -351,7 +409,7 @@ const w=$("recWrap")||$("searchRes");w.innerHTML=`<div class="card"><h3>Historia
 </div>
 <button class="btn" onclick="saveRecord('${pid}')">Guardar historia clínica</button><p id="mrMsg"></p>
 </div>`}
-async function saveRecord(pid){const w=+$("mrW").value,h=+$("mrH").value;const bmi=w&&h?(w/(h*h)).toFixed(1):null;const row={patient_id:pid,blood_type:$("mrBlood").value,allergies:$("mrAlg").value,base_diseases:$("mrDis").value,medications:$("mrMed").value,surgeries:$("mrSurg").value,family_history:$("mrFam").value,habits:$("mrHab").value,vaccines:$("mrVac").value,vitals:$("mrVit").value,weight:w||null,height:h||null,bmi,pregnancy:$("mrPreg").value,updated_by:currentUser.id,updated_at:new Date().toISOString()};const {error}=await sb.from("medical_records").upsert(row,{onConflict:"patient_id"});$("mrMsg").textContent=error?error.message:"✓ Historia guardada. IMC: "+(bmi||"—")+" (registrado por "+(currentProfile.full_name||"")+", "+new Date().toLocaleString("es-EC")+")"}
+async function saveRecord(pid){const w=+$("mrW").value,h=+$("mrH").value;const bmi=calcBmi(w,h);const row={patient_id:pid,blood_type:$("mrBlood").value,allergies:$("mrAlg").value,base_diseases:$("mrDis").value,medications:$("mrMed").value,surgeries:$("mrSurg").value,family_history:$("mrFam").value,habits:$("mrHab").value,vaccines:$("mrVac").value,vitals:$("mrVit").value,weight:w||null,height:h||null,bmi,pregnancy:$("mrPreg").value,updated_by:currentUser.id,updated_at:new Date().toISOString()};const {error}=await sb.from("medical_records").upsert(row,{onConflict:"patient_id"});$("mrMsg").textContent=error?error.message:"✓ Historia guardada. IMC: "+(bmi||"—")+" (registrado por "+(currentProfile.full_name||"")+", "+new Date().toLocaleString("es-EC")+")"}
 async function saveSurgery(pid){const {error}=await sb.from("surgeries").insert({patient_id:pid,type:$("sxType").value,created_by:currentUser.id});if(error){$("sxMsg").textContent=error.message;return}const {data:s}=await sb.from("surgeries").select("id").eq("patient_id",pid).order("created_at",{ascending:false}).limit(1).single();await sb.from("perioperative_plans").insert({surgery_id:s.id,supplies:$("sxSup").value,oms_checklist:$("sxOms").value,diet_proposal:$("sxDiet").value,preop_exams:$("sxPre").value,meds_to_suspend:$("sxMeds").value});$("sxMsg").textContent="✓ Plan perioperatorio guardado. La dieta es una propuesta PRELIMINAR: requiere aprobación del médico."}
 async function saveDischarge(pid){const s=$("dcTxt").value.trim();if(!s){$("dcMsg").textContent="Escribe el resumen de alta.";return}await sb.from("discharge_summaries").insert({patient_id:pid,summary:s,created_by:currentUser.id});$("dcMsg").textContent="✓ Alta registrada.";printDoc(`<div style="text-align:center"><img src="assets/logo-oficial.jpg" style="height:70px"><h2>Hospital Clínica Valencia</h2><p>Resumen de alta — Ciudad: Guayaquil, Ecuador — ${fechaEnLetras(todayStr())}</p></div><p>${esc(s)}</p>${printFooter()}`)}
 async function saveRx(){const {error}=await sb.from("prescriptions").insert({patient_id:null,details:$("rxTxt").value,patient_label:$("rxPat").value,created_by:currentUser.id});$("rxMsg").textContent=error?error.message:"✓ Receta guardada."}
