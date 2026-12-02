@@ -152,7 +152,7 @@ footer a{color:#7fe3dc}
   </div>
 
   <div class="card" id="loginCard"><h2>Iniciar sesión</h2>
-    <p>Una sola entrada para todos. La aplicación detecta tu rol y te lleva a tu panel. <b>Pacientes:</b> usa tu número de WhatsApp. <b>Personal:</b> usa tu nombre de usuario.</p>
+    <p><b>Pacientes:</b> usa tu número de WhatsApp. <b>Personal:</b> usa tu nombre de usuario.</p>
     <label>Identificador (WhatsApp del paciente o usuario del personal)</label>
     <input id="loginId" placeholder="Ej.: 0981234567 o dr.valencia" autocomplete="username">
     <label>Contraseña</label>
@@ -160,7 +160,7 @@ footer a{color:#7fe3dc}
     <button class="btn" onclick="doLogin()">Entrar</button>
     <button class="btn-gold" onclick="loadDemo()">Ver caso EJEMPLO</button>
     <p id="loginMsg"></p>
-    <p style="font-size:13px;color:#555">Las contraseñas nunca se guardan en el código ni se muestran en pantalla. Se gestionan con Supabase Auth.</p>
+    <p style="font-size:13px;color:#555">Tu contraseña es privada y solo tú la conoces.</p>
   </div>
 
   <div class="card"><h2>Crear cuenta de paciente</h2>
@@ -176,7 +176,7 @@ footer a{color:#7fe3dc}
 
 <!-- ============ DEMO ============ -->
 <section id="view-demo" class="card hidden">
-  <h2>Caso EJEMPLO <span class="badge b-demo">EJEMPLO / DEMO — no se guarda en Supabase</span></h2>
+  <h2>Caso EJEMPLO <span class="badge b-demo">EJEMPLO / DEMO — solo es una demostración</span></h2>
   <p>Paciente ficticia de demostración. Ningún dato de este caso se guarda ni se envía.</p>
   <div id="demoBody"></div>
   <button class="btn-ghost" onclick="showView('landing')">Volver al inicio</button>
@@ -215,7 +215,6 @@ footer a{color:#7fe3dc}
   <b>Hospital Clínica Valencia</b> · Gabriel García Moreno y Aurora Estrada, Guayaquil 090301<br>
   WhatsApp 0980795876 / 0999897742 · Teléfono 04-502-4739 · clinikvalencia@gmail.com · Facebook @CLINIKVALENCIA<br>
   Dr. Jorge Valencia · Expertos oncológicos · Previa cita<br>
-  <a href="#" onclick="showView('setup');return false;" style="color:#7fe3dc;font-size:12px">Configuración técnica (Supabase)</a>
 </footer>
 <script>
 /* ================= DATA ================= */
@@ -339,7 +338,7 @@ ${printFooter()}`)}
 <script>
 /* ================= DEMO (in-memory only, never saved) ================= */
 function loadDemo(){demoMode=true;showView("demo");$("demoBody").innerHTML=`
-<p><span class="badge b-demo">EJEMPLO / DEMO</span> Paciente ficticia: <b>María Ejemplo</b> · 32 años · Cesárea programada · Tipo de sangre O+ · Sin alergias conocidas. Este caso NO se guarda en Supabase.</p>
+<p><span class="badge b-demo">EJEMPLO / DEMO</span> Paciente ficticia: <b>María Ejemplo</b> · 32 años · Cesárea programada · Tipo de sangre O+ · Sin alergias conocidas. Este caso no se guarda: es solo una demostración.</p>
 <div class="card"><h3>Consulta <span class="badge b-demo">EJEMPLO / DEMO</span></h3><p>Primera consulta de obstetricia, 38 semanas. Motivo: primera consulta. Control normal: tensión arterial 110/70, frecuencia cardiaca fetal 140 latidos por minuto. Plan: cesárea programada.</p></div>
 <div class="card"><h3>Exámenes <span class="badge b-demo">EJEMPLO / DEMO</span></h3><p>Hemoglobina 11,8 g/dL; glucosa 92 mg/dL; resto dentro de rango.</p><div class="prelim-note">${PRELIM_NOTE}</div><p><b>Estado:</b> aprobado por Dr. Jorge Valencia · Nota: valores dentro de rango, continuar control.</p></div>
 <div class="card"><h3>Cirugía y plan perioperatorio <span class="badge b-demo">EJEMPLO / DEMO</span></h3><p><b>Tipo:</b> cesárea programada.</p><p><b>Insumos:</b> Pre: bata, gorro, vía venosa, antibiótico profiláctico. Intra: campo estéril, sutura, gasas, instrumental de cesárea. Post: analgésicos, apósitos, control de sangrado.</p><p><b>Checklist OMS (3 fases):</b> Antes de la anestesia: identidad y alergias verificadas. Antes de la incisión: antibiótico administrado, equipo completo. Antes de salir del quirófano: conteo de gasas e instrumental completo.</p><p><b>Exámenes preoperatorios:</b> hemograma, glucosa y coagulación completos. <b>Medicamentos a suspender:</b> ninguno indicado por el médico.</p></div>
@@ -354,7 +353,7 @@ function loadDemo(){demoMode=true;showView("demo");$("demoBody").innerHTML=`
 /* ================= DOCTOR ================= */
 const DOC_MODULES=[["panel","Panel"],["pacientes","Registro de pacientes"],["historia","Historia clínica y seguimiento"],["recetas","Recetas"],["certificado","Certificado médico"],["agenda","Agendamiento"],["perfil","Perfil paciente"],["facturacion","Facturación e ingresos"],["video","Videollamadas"],["guias","Ayuda y guías clínicas"],["hospital","Hospital y áreas"],["servicios","Servicios"],["admin","Control administrativo"],["reportes","Reportes"],["accesos","Accesos"]];
 const DEMO_CARD=`<div class="card" style="margin-top:14px"><h3>Paciente de ejemplo <span class="badge b-demo">EJEMPLO / DEMO</span></h3><p><b>María Ejemplo</b> · 32 años · Cesárea programada · O+ · Sin alergias conocidas. Así se ve una historia completa: consulta, exámenes, cirugía, dieta, controles, receta, seguimientos, facturación y alta.</p><button class="btn-gold" onclick="loadDemo()">Ver su historia de ejemplo</button></div>`;
-function renderDoctor(mod){showView("doctor");$("docSide").innerHTML="<h3 style='margin:6px'>Dr. Jorge Valencia</h3>"+DOC_MODULES.map(m=>`<button class="${m[0]===mod?"on":""}" onclick="renderDoctor('${m[0]}')">${m[1]}</button>`).join("")+"<button onclick=\"logout()\">Cerrar sesión</button>";$("docTitle").textContent="Panel — Dr. Jorge Valencia · "+(DOC_MODULES.find(m=>m[0]===mod)||["","Panel"])[1];docModule(mod)}
+function renderDoctor(mod){showView("doctor");$("docSide").innerHTML="<h3 style='margin:6px'>Dr. Jorge Valencia</h3>"+DOC_MODULES.map(m=>`<button class="${m[0]===mod?"on":""}" onclick="renderDoctor('${m[0]}')">${m[1]}</button>`).join("")+"<button onclick=\"logout()\">Cerrar sesión</button>";$("docTitle").textContent=mod==="panel"?"Panel — Dr. Jorge Valencia":"Dr. Jorge Valencia · "+(DOC_MODULES.find(m=>m[0]===mod)||["","Panel"])[1];docModule(mod)}
 async function docModule(mod){const B=$("docBody");
 if(mod==="panel"){const t=todayStr();const {data:a}=await sb.from("appointments").select("*").eq("date",t);const {data:p}=await sb.from("profiles").select("id").eq("role","paciente");const {data:i}=await sb.from("incomes").select("amount").eq("date",t);const ing=(i||[]).reduce((s,r)=>s+(+r.amount||0),0);const {data:co}=await sb.from("consultations").select("created_at");const consHoy=(co||[]).filter(c=>(c.created_at||"").slice(0,10)===t).length;
 B.innerHTML=`<div class="statgrid"><div class="stat"><b>${(a||[]).length}</b>Citas hoy</div><div class="stat"><b>${(p||[]).length}</b>Pacientes</div><div class="stat"><b>${consHoy}</b>Consultas</div><div class="stat"><b>$${ing.toFixed(2)}</b>Ingresos hoy</div></div><p>Busca un paciente para abrir su historia completa.</p><input id="q" placeholder="Buscar paciente... por nombre o WhatsApp" oninput="docSearch(this.value)"><div id="searchRes"></div>${DEMO_CARD}`}
@@ -425,7 +424,7 @@ async function exportCSV(table){const {data,error}=await sb.from(table).select("
 
 /* ================= NURSE ================= */
 const NURSE_MODULES=[["hoy","Lo que te toca hacer hoy"],["visitas","Visitas a habitaciones"],["seguimiento","Control y seguimiento"],["entrega","Entrega de turno"],["registro","Registrar paciente"],["historia","Historia clínica"]];
-function renderNurse(mod){showView("nurse");$("nurseSide").innerHTML="<h3 style='margin:6px'>Enfermería</h3>"+NURSE_MODULES.map(m=>`<button class="${m[0]===mod?"on":""}" onclick="renderNurse('${m[0]}')">${m[1]}</button>`).join("")+"<button onclick=\"logout()\">Cerrar sesión</button>";$("nurseTitle").textContent="Panel — Enfermería · "+(NURSE_MODULES.find(m=>m[0]===mod)||["",""])[1];nurseModule(mod)}
+function renderNurse(mod){showView("nurse");$("nurseSide").innerHTML="<h3 style='margin:6px'>Enfermería</h3>"+NURSE_MODULES.map(m=>`<button class="${m[0]===mod?"on":""}" onclick="renderNurse('${m[0]}')">${m[1]}</button>`).join("")+"<button onclick=\"logout()\">Cerrar sesión</button>";$("nurseTitle").textContent=mod==="hoy"?"Panel — Enfermería":"Enfermería · "+(NURSE_MODULES.find(m=>m[0]===mod)||["",""])[1];nurseModule(mod)}
 async function nurseModule(mod){const B=$("nurseBody");
 if(mod==="hoy"){const {data}=await sb.from("followup_tasks").select("*").eq("status","pendiente").order("created_at",{ascending:false});B.innerHTML=`<h3>Lo que te toca hacer hoy</h3><p>Tareas pendientes que dejó la enfermera saliente.</p>${(data||[]).map(t=>`<div class="card"><b>${esc(t.title||"Tarea")}</b><p>${esc(t.details||"")}</p><button class="btn" onclick="completeTask('${t.id}')">Marcar como hecha</button></div>`).join("")||"<p>No hay tareas pendientes. ¡Buen turno!</p>"}`}
 else if(mod==="visitas"){B.innerHTML=`<h3>Visita a habitación</h3><label>Paciente (nombre o WhatsApp)</label><input id="rvPat"><label>Acompañante</label><input id="rvComp" placeholder="Nombre del acompañante"><label>Número de personas</label><input id="rvNum" type="number" value="1"><label>Observaciones (texto libre)</label><textarea id="rvObs"></textarea><button class="btn" onclick="saveVisit()">Guardar visita</button><p id="rvMsg"></p>`}
