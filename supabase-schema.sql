@@ -560,3 +560,77 @@ drop policy if exists "prx read own" on public.prescription_requests;
 create policy "prx read own" on public.prescription_requests
   for select using (auth.uid() = patient_id);
 
+
+-- ============================================================
+-- AMPLIACIÓN 2026-12-02 (v3) — Consentimientos y descargos
+-- legales (Formulario 024, Acuerdo Ministerial 5316, MSP).
+-- Todo idempotente: se puede ejecutar el archivo completo
+-- de nuevo sin duplicar nada.
+-- ============================================================
+
+-- ---------- Representante legal en la ficha médica ----------
+do $$ begin
+  alter table public.medical_records add column rep_name text;
+exception when duplicate_column then null; end $$;
+do $$ begin
+  alter table public.medical_records add column rep_relation text;
+exception when duplicate_column then null; end $$;
+do $$ begin
+  alter table public.medical_records add column rep_id text;
+exception when duplicate_column then null; end $$;
+do $$ begin
+  alter table public.medical_records add column rep_signature_data text;
+exception when duplicate_column then null; end $$;
+do $$ begin
+  alter table public.medical_records add column rep_signed_at timestamptz;
+exception when duplicate_column then null; end $$;
+
+-- ---------- consents ----------
+create table if not exists public.consents (
+  id uuid primary key default gen_random_uuid(),
+  patient_id uuid not null references public.profiles(id) on delete cascade,
+  patient_label text,
+  type text not null check (type in ('general','cirugia','biopsia','anestesia','parto-cesarea','quimioterapia','datos-personales','descargo-riesgos')),
+  title text not null,
+  body_snapshot text,
+  procedure_label text,
+  status text not null default 'pendiente' check (status in ('pendiente','firmado','revocado')),
+  signature_data text,
+  signed_at timestamptz,
+  revoked_at timestamptz,
+  doctor_note text,
+  created_by uuid references public.profiles(id),
+  created_at timestamptz not null default now()
+);
+alter table public.consents enable row level security;
+-- El paciente lee solo los suyos:
+drop policy if exists "consents read own" on public.consents;
+create policy "consents read own" on public.consents
+  for select using (auth.uid() = patient_id);
+-- El personal lee todos:
+drop policy if exists "consents read staff" on public.consents;
+create policy "consents read staff" on public.consents
+  for select using (public.is_staff());
+-- El personal crea consentimientos (doctor y enfermera):
+drop policy if exists "consents insert staff" on public.consents;
+create policy "consents insert staff" on public.consents
+  for insert with check (public.is_staff());
+-- El paciente puede crear su propio consentimiento (insert propio);
+-- en el flujo habitual lo crea el personal y el paciente solo lo firma:
+drop policy if exists "consents insert own" on public.consents;
+create policy "consents insert own" on public.consents
+  for insert with check (auth.uid() = patient_id);
+-- El paciente firma los suyos (inserta su firma en un documento creado
+-- por el personal; en la práctica actualiza su propio consentimiento
+-- pendiente para firmarlo):
+drop policy if exists "consents sign own" on public.consents;
+create policy "consents sign own" on public.consents
+  for update using (auth.uid() = patient_id and status in ('pendiente','firmado'))
+  with check (auth.uid() = patient_id and status in ('firmado','revocado'));
+-- Solo el doctor puede revocar o anular consentimientos de otros:
+drop policy if exists "consents revoke doctor" on public.consents;
+create policy "consents revoke doctor" on public.consents
+  for update using (public.is_doctor())
+  with check (public.is_doctor());
+-- La enfermera NO puede revocar ni anular: no hay política que se lo
+-- permita; sus actualizaciones quedan bloqueadas por RLS.
