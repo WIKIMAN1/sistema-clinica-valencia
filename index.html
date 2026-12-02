@@ -227,7 +227,9 @@ function normUser(s){s=(s||"").trim().toLowerCase();if(s==="dr. valencia"||s==="
 function isServiceRoleKey(k){try{const p=JSON.parse(atob(k.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));return p.role==="service_role"}catch(e){return false}}
 const DEFAULT_SB_URL="https://zbvlgojzugucjkywkdlr.supabase.co";
 const DEFAULT_SB_KEY="sb_publishable_Q6pibIW8VE_1X9tPr0YsqQ_7KmIqemf";
-function initSupabase(){const u=localStorage.getItem("cv_supabase_url")||DEFAULT_SB_URL,k=localStorage.getItem("cv_supabase_anon")||DEFAULT_SB_KEY;if(!u||!k)return false;if(isServiceRoleKey(k)){alert("Clave service_role rechazada. Usa solo la clave anon.");return false}sb=window.supabase.createClient(u,k);return true}
+function validSbUrl(u){return /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(u||"")}
+function validSbKey(k){return /^(sb_publishable_|eyJ)/.test(k||"")}
+function initSupabase(){let u=localStorage.getItem("cv_supabase_url"),k=localStorage.getItem("cv_supabase_anon");if(!validSbUrl(u))u=DEFAULT_SB_URL;if(!validSbKey(k))k=DEFAULT_SB_KEY;if(!u||!k)return false;if(isServiceRoleKey(k)){alert("Clave service_role rechazada. Usa solo la clave anon.");return false}try{sb=window.supabase.createClient(u,k)}catch(e){return false}return true}
 function showView(v){["landing","setup","demo","patient","doctor","nurse"].forEach(x=>$("view-"+x).classList.toggle("hidden",x!==v));window.scrollTo(0,0)}
 function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function examStatusLabel(s){return {"preliminar":"Preliminar — pendiente de revisión por el médico","aprobado":"Aprobado por el médico","corregido":"Corregido por el médico","rechazado":"Rechazado por el médico"}[s]||"Pendiente de revisión"}
@@ -242,7 +244,7 @@ function renderSpecs(){$("specGrid").innerHTML=SPECIALTIES.map(s=>`<div class="s
 function bookFromLanding(spec){if(!currentUser){document.querySelector("#loginCard").scrollIntoView({behavior:"smooth"});$("loginMsg").textContent="Inicia sesión o crea tu cuenta para agendar en "+spec+".";return}showView("patient");patTab("agendar");window._preSpec=spec;renderBookStep()}
 
 /* ================= SETUP ================= */
-function saveConfig(){const u=$("cfgUrl").value.trim(),k=$("cfgKey").value.trim();if(!u||!k){$("cfgMsg").textContent="Pega la URL y la clave anon.";return}if(isServiceRoleKey(k)){$("cfgMsg").textContent="Esa es la clave service_role. No se guardó. Usa solo la clave anon / public.";return}localStorage.setItem("cv_supabase_url",u);localStorage.setItem("cv_supabase_anon",k);if(initSupabase()){$("cfgMsg").textContent="✓ Conectado. Ya puedes iniciar sesión.";showView("landing")}else $("cfgMsg").textContent="No se pudo conectar. Revisa la URL y la clave."}
+function saveConfig(){const u=$("cfgUrl").value.trim(),k=$("cfgKey").value.trim();if(!u||!k){$("cfgMsg").textContent="Pega la URL y la clave anon.";return}if(!validSbUrl(u)||!validSbKey(k)){$("cfgMsg").textContent="Eso no parece la URL ni la clave anon de Supabase. La URL es https://…supabase.co y la clave empieza con sb_publishable_ o eyJ. No se guardó nada.";return}if(isServiceRoleKey(k)){$("cfgMsg").textContent="Esa es la clave service_role. No se guardó. Usa solo la clave anon / public.";return}localStorage.setItem("cv_supabase_url",u);localStorage.setItem("cv_supabase_anon",k);if(initSupabase()){$("cfgMsg").textContent="✓ Conectado. Ya puedes iniciar sesión.";showView("landing")}else $("cfgMsg").textContent="No se pudo conectar. Revisa la URL y la clave."}
 
 /* ================= AUTH ================= */
 async function needSb(){if(!sb){showView("setup");return false}return true}
