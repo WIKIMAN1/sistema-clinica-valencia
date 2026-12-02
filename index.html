@@ -225,7 +225,9 @@ const $=id=>document.getElementById(id);
 function digits(s){return (s||"").replace(/\D/g,"")}
 function normUser(s){s=(s||"").trim().toLowerCase();if(s==="dr. valencia"||s==="dr valencia")return "dr.valencia";return s.replace(/\s+/g,".")}
 function isServiceRoleKey(k){try{const p=JSON.parse(atob(k.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));return p.role==="service_role"}catch(e){return false}}
-function initSupabase(){const u=localStorage.getItem("cv_supabase_url"),k=localStorage.getItem("cv_supabase_anon");if(!u||!k)return false;if(isServiceRoleKey(k)){alert("Clave service_role rechazada. Usa solo la clave anon.");return false}sb=window.supabase.createClient(u,k);return true}
+const DEFAULT_SB_URL="https://zbvlgojzugucjkywkdlr.supabase.co";
+const DEFAULT_SB_KEY="sb_publishable_Q6pibIW8VE_1X9tPr0YsqQ_7KmIqemf";
+function initSupabase(){const u=localStorage.getItem("cv_supabase_url")||DEFAULT_SB_URL,k=localStorage.getItem("cv_supabase_anon")||DEFAULT_SB_KEY;if(!u||!k)return false;if(isServiceRoleKey(k)){alert("Clave service_role rechazada. Usa solo la clave anon.");return false}sb=window.supabase.createClient(u,k);return true}
 function showView(v){["landing","setup","demo","patient","doctor","nurse"].forEach(x=>$("view-"+x).classList.toggle("hidden",x!==v));window.scrollTo(0,0)}
 function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function examStatusLabel(s){return {"preliminar":"Preliminar — pendiente de revisión por el médico","aprobado":"Aprobado por el médico","corregido":"Corregido por el médico","rechazado":"Rechazado por el médico"}[s]||"Pendiente de revisión"}
