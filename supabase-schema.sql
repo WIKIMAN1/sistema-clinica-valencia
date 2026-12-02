@@ -418,3 +418,145 @@ create policy "sv read staff" on public.surveys
 drop policy if exists "sv insert" on public.surveys;
 create policy "sv insert" on public.surveys
   for insert with check (auth.uid() = patient_id);
+drop policy if exists "sv read own" on public.surveys;
+create policy "sv read own" on public.surveys
+  for select using (auth.uid() = patient_id);
+
+-- ============================================================
+-- AMPLIACIÓN 2026-12-01 (v2) — todo idempotente: se puede
+-- ejecutar el archivo completo de nuevo sin duplicar nada.
+-- ============================================================
+
+-- ---------- Contacto de emergencia (CLINEX / OpenEMR) ----------
+do $$ begin
+  alter table public.profiles add column emergency_contact_name text;
+exception when duplicate_column then null; end $$;
+do $$ begin
+  alter table public.profiles add column emergency_contact_phone text;
+exception when duplicate_column then null; end $$;
+
+-- ---------- Citas: anticipo + reprogramación/cancelación por el paciente ----------
+do $$ begin
+  alter table public.appointments add column deposit_amount numeric not null default 0;
+exception when duplicate_column then null; end $$;
+do $$ begin
+  alter table public.appointments add column deposit_method text;
+exception when duplicate_column then null; end $$;
+do $$ begin
+  alter table public.appointments add column deposit_reference text;
+exception when duplicate_column then null; end $$;
+do $$ begin
+  alter table public.appointments add column deposit_status text not null default 'pendiente';
+exception when duplicate_column then null; end $$;
+drop policy if exists "appt update own" on public.appointments;
+create policy "appt update own" on public.appointments
+  for update using (auth.uid() = patient_id)
+  with check (auth.uid() = patient_id);
+
+-- ---------- Exámenes: liberación del resultado al paciente (Athenahealth) ----------
+do $$ begin
+  alter table public.exams add column released_to_patient boolean not null default false;
+exception when duplicate_column then null; end $$;
+
+-- ---------- Encuestas: vincular a la cita (reutiliza la tabla surveys) ----------
+do $$ begin
+  alter table public.surveys add column appointment_id uuid references public.appointments(id) on delete set null;
+exception when duplicate_column then null; end $$;
+
+-- ---------- Inventario: unidad de medida ----------
+do $$ begin
+  alter table public.inventory_items add column unit text;
+exception when duplicate_column then null; end $$;
+
+-- ---------- Lista de espera (Doctoralia / Doctolib) ----------
+create table if not exists public.waitlist (
+  id uuid primary key default gen_random_uuid(),
+  patient_id uuid references public.profiles(id) on delete set null,
+  patient_label text,
+  whatsapp text,
+  specialty text not null,
+  preferred_date date,
+  status text not null default 'activa',
+  created_by uuid references public.profiles(id),
+  created_at timestamptz not null default now()
+);
+alter table public.waitlist enable row level security;
+drop policy if exists "wl read staff" on public.waitlist;
+create policy "wl read staff" on public.waitlist
+  for select using (public.is_staff());
+drop policy if exists "wl write staff" on public.waitlist;
+create policy "wl write staff" on public.waitlist
+  for all using (public.is_staff()) with check (public.is_staff());
+drop policy if exists "wl insert own" on public.waitlist;
+create policy "wl insert own" on public.waitlist
+  for insert with check (auth.uid() = patient_id);
+drop policy if exists "wl read own" on public.waitlist;
+create policy "wl read own" on public.waitlist
+  for select using (auth.uid() = patient_id);
+
+-- ---------- Mensajes internos (doctor <-> enfermeras, nunca WhatsApp) ----------
+create table if not exists public.internal_messages (
+  id uuid primary key default gen_random_uuid(),
+  sender_id uuid references public.profiles(id) on delete set null,
+  sender_label text,
+  recipient_id uuid references public.profiles(id) on delete set null,
+  recipient_role text,
+  message text not null,
+  is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.internal_messages enable row level security;
+drop policy if exists "im staff" on public.internal_messages;
+create policy "im staff" on public.internal_messages
+  for all using (public.is_staff()) with check (public.is_staff());
+
+-- ---------- Camas, salas y quirófanos ----------
+create table if not exists public.rooms (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  type text not null default 'habitación',
+  status text not null default 'libre',
+  current_patient_id uuid references public.profiles(id) on delete set null,
+  current_patient_label text,
+  updated_by uuid references public.profiles(id),
+  updated_at timestamptz not null default now()
+);
+alter table public.rooms enable row level security;
+drop policy if exists "rooms staff" on public.rooms;
+create policy "rooms staff" on public.rooms
+  for all using (public.is_staff()) with check (public.is_staff());
+insert into public.rooms (name, type, status) values
+  ('Sala 1','habitación','libre'),
+  ('Sala 2','habitación','libre'),
+  ('Sala 3','habitación','libre'),
+  ('Quirófano 1','quirófano','libre'),
+  ('Quirófano 2','quirófano','libre'),
+  ('Emergencia 1','sala','libre')
+on conflict do nothing;
+
+-- ---------- Solicitudes de receta (Athenahealth / Kareo-Tebra / OpenEMR) ----------
+create table if not exists public.prescription_requests (
+  id uuid primary key default gen_random_uuid(),
+  patient_id uuid references public.profiles(id) on delete set null,
+  patient_label text,
+  medication text not null,
+  notes text,
+  status text not null default 'pendiente',
+  doctor_note text,
+  created_by uuid references public.profiles(id),
+  created_at timestamptz not null default now()
+);
+alter table public.prescription_requests enable row level security;
+drop policy if exists "prx read staff" on public.prescription_requests;
+create policy "prx read staff" on public.prescription_requests
+  for select using (public.is_staff());
+drop policy if exists "prx update staff" on public.prescription_requests;
+create policy "prx update staff" on public.prescription_requests
+  for update using (public.is_staff()) with check (public.is_staff());
+drop policy if exists "prx insert own" on public.prescription_requests;
+create policy "prx insert own" on public.prescription_requests
+  for insert with check (auth.uid() = patient_id);
+drop policy if exists "prx read own" on public.prescription_requests;
+create policy "prx read own" on public.prescription_requests
+  for select using (auth.uid() = patient_id);
+
