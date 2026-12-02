@@ -65,6 +65,12 @@ create table if not exists public.medical_records (
   updated_by uuid references public.profiles(id),
   updated_at timestamptz not null default now()
 );
+-- Firma del paciente (2026-12-01): la ficha que llena el paciente se guarda con su
+-- firma dibujada (imagen) y la fecha/hora de la firma. Si la tabla medical_records
+-- YA EXISTE en tu proyecto de Supabase, ejecuta este ALTER TABLE en el editor SQL
+-- del panel de Supabase (SQL Editor) para añadir las columnas:
+alter table public.medical_records add column if not exists signature_data text;
+alter table public.medical_records add column if not exists signed_at timestamptz;
 alter table public.medical_records enable row level security;
 drop policy if exists "mr read" on public.medical_records;
 create policy "mr read" on public.medical_records
@@ -72,6 +78,10 @@ create policy "mr read" on public.medical_records
 drop policy if exists "mr write staff" on public.medical_records;
 create policy "mr write staff" on public.medical_records
   for all using (public.is_staff()) with check (public.is_staff());
+-- El paciente puede guardar su propia ficha firmada (2026-12-01):
+drop policy if exists "mr write own" on public.medical_records;
+create policy "mr write own" on public.medical_records
+  for all using (auth.uid() = patient_id) with check (auth.uid() = patient_id);
 
 -- ---------- appointments ----------
 create table if not exists public.appointments (
